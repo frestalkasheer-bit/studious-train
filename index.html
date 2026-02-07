@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+<meta charset="UTF-8">
+<title>نظام الرقابة والمخاطر</title>
+<style>
+body {
+  font-family: Tahoma, sans-serif;
+  background: linear-gradient(135deg, #a8e0ff, #b3e5fc, #e1f5fe);
+  min-height: 100vh;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  direction: rtl;
+}
+
+.container {
+  background: #ffffffdd;
+  padding: 30px 40px;
+  border-radius: 20px;
+  box-shadow: 0 0 25px rgba(0,123,255,0.4);
+  width: 95%;
+  max-width: 400px;
+  text-align: center;
+}
+
+h2 {
+  color: #0277bd;
+  margin-bottom: 25px;
+  font-size: 28px;
+  font-weight: bold;
+}
+
+label {
+  display: block;
+  text-align: right;
+  margin-top: 15px;
+  color: #01579b;
+  font-weight: bold;
+  font-size: 14px;
+}
+
+input, button {
+  width: 100%;
+  padding: 12px;
+  margin-top: 5px;
+  border-radius: 10px;
+  border: 1px solid #81d4fa;
+  font-size: 14px;
+  box-sizing: border-box;
+}
+
+button {
+  background-color: #0288d1;
+  color: white;
+  font-weight: bold;
+  cursor: pointer;
+  margin-top: 15px;
+}
+
+button:hover {
+  background-color: #0277bd;
+}
+
+#errorMsg {
+  color: red;
+  margin-top: 12px;
+  font-weight: bold;
+  display: none;
+  font-size: 14px;
+}
+
+#logoutBtn {
+  background-color: #f44336;
+}
+
+#logoutBtn:hover {
+  background-color: #d32f2f;
+}
+
+#autoLogoutTimer {
+  margin-top: 10px;
+  font-size: 14px;
+  color: #d32f2f;
+  font-weight: bold;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+  <h2>تسجيل الدخول</h2>
+
+  <form id="login-form">
+    <label>اسم المستخدم:</label>
+    <input type="text" id="username" placeholder="أدخل اسم المستخدم" required>
+
+    <label>كلمة المرور:</label>
+    <input type="password" id="password" placeholder="أدخل كلمة المرور" required>
+
+    <button type="submit">دخول</button>
+    <button type="button" id="logoutBtn">خروج</button>
+
+    <div id="errorMsg">اسم المستخدم أو كلمة المرور خاطئة</div>
+
+    <!-- عداد الوقت -->
+    <div id="autoLogoutTimer">إغلاق تلقائي بعد: 05:00</div>
+  </form>
+</div>
+
+<script>
+// 🔹 رابط الويب آب
+const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbyvbZlQvpFvPk8kXj1NympUA-dmDARu2AnDOqJM20uyWejuVrJoVu3lphMHWzkMk7ki/exec";
+
+const loginForm = document.getElementById('login-form');
+const errorMsg  = document.getElementById('errorMsg');
+const logoutBtn = document.getElementById('logoutBtn');
+const timerDiv  = document.getElementById('autoLogoutTimer');
+
+// --- تسجيل الدخول ---
+loginForm.addEventListener('submit', async function(e) {
+  e.preventDefault();
+
+  const username = document.getElementById('username').value.trim();
+  const password = document.getElementById('password').value.trim();
+
+  try {
+    const response = await fetch(WEB_APP_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username, password })
+    });
+
+    const data = await response.json();
+
+    if (data.valid) {
+      localStorage.setItem("username", username);
+
+      if (data.role === "admin") {
+        window.location.href = "manager.html";
+      } else {
+        window.location.href = "user.html";
+      }
+    } else {
+      errorMsg.style.display = 'block';
+    }
+  } catch(err) {
+    console.error(err);
+    alert("خطأ في الاتصال بالسيرفر");
+  }
+});
+
+// --- زر الخروج — إغلاق مباشر ---
+logoutBtn.addEventListener('click', function () {
+  localStorage.clear();
+  window.location.replace("about:blank");
+});
+
+// --- الإغلاق التلقائي مع إعادة العد عند أي تفاعل ---
+let autoLogoutTimer;
+let remainingTime = 300; // 5 دقائق بالثواني
+
+function updateTimerDisplay() {
+  const minutes = String(Math.floor(remainingTime / 60)).padStart(2, '0');
+  const seconds = String(remainingTime % 60).padStart(2, '0');
+  timerDiv.textContent = `إغلاق تلقائي بعد: ${minutes}:${seconds}`;
+}
+
+function startAutoLogoutTimer() {
+  // أي عد سابق يتم إيقافه
+  if(autoLogoutTimer) clearInterval(autoLogoutTimer);
+  remainingTime = 300; // إعادة ضبط الوقت
+
+  // تحديث العداد كل ثانية
+  autoLogoutTimer = setInterval(function () {
+    remainingTime--;
+    updateTimerDisplay();
+
+    if (remainingTime <= 0) {
+      clearInterval(autoLogoutTimer);
+      localStorage.clear();
+      window.location.replace("about:blank");
+    }
+  }, 1000);
+}
+
+// بدء العد عند تحميل الصفحة
+startAutoLogoutTimer();
+
+// أي تفاعل يعيد العد
+['mousemove', 'keydown', 'scroll', 'touchstart'].forEach(evt => {
+  document.addEventListener(evt, startAutoLogoutTimer);
+});
+
+// تحديث العداد فوراً للعرض الأول
+updateTimerDisplay();
+</script>
+
+</body>
+</html>

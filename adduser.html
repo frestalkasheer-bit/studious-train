@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<title>إدارة المستخدمين</title>
+<style>
+body { 
+  font-family: "Cairo", Arial, sans-serif; 
+  background:#eaf3ff; 
+  padding:20px; 
+  margin:0;
+}
+.container {
+  max-width: 100%;
+  width: 100%;
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  box-sizing: border-box;
+}
+header {
+  text-align: center;
+  background:#007bff;
+  color:white;
+  padding:20px;
+  border-radius:10px;
+  box-shadow:0 0 10px rgba(0,0,0,0.2);
+}
+form {
+  background:#fff;
+  padding:20px;
+  border-radius:10px;
+  box-shadow:0 0 5px rgba(0,0,0,0.1);
+  width:50%;
+  min-width:250px;
+  display:flex;
+  flex-direction: column;
+  align-items:center;
+}
+form label {
+  display:block;
+  font-weight:bold;
+  margin-top:10px;
+  text-align:right;
+  width:100%;
+}
+form input, form select {
+  width:100%;
+  padding:10px;
+  margin-bottom:10px;
+  box-sizing:border-box;
+}
+#submitBtn {
+  margin-top:10px;
+  padding:10px 20px;
+  width:50%;
+  background:#007bff;
+  color:white;
+  border:none;
+  border-radius:5px;
+  cursor:pointer;
+  font-weight:bold;
+}
+#otherButtons {
+  display:flex;
+  gap:10px;
+  margin-top:15px;
+}
+#otherButtons button {
+  flex:none;
+  width:120px;
+  padding:8px;
+  font-size:14px;
+  cursor:pointer;
+  border:none;
+  border-radius:5px;
+  background:#007bff;
+  color:white;
+}
+table {
+  width:100%;
+  border-collapse:collapse;
+  margin-top:20px;
+}
+th, td {
+  border:1px solid #007bff;
+  padding:8px;
+  text-align:center;
+}
+th {
+  background:#007bff;
+  color:white;
+}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>إدارة المستخدمين</h1>
+</header>
+
+<div class="container">
+
+  <form id="addUserForm">
+    <label for="username">اسم المستخدم</label>
+    <input type="text" id="username" placeholder="أدخل اسم المستخدم" required>
+
+    <label for="password">كلمة المرور</label>
+    <input type="password" id="password" placeholder="أدخل كلمة المرور" required>
+
+    <label for="role">الصلاحية</label>
+    <select id="role">
+      <option value="admin">مدير</option>
+      <option value="user">مستخدم عادي</option>
+    </select>
+
+    <button type="submit" id="submitBtn">إضافة المستخدم</button>
+
+    <div id="otherButtons">
+      <button type="button" onclick="window.location.href='manager.html'">رجوع الى الرئيسية</button>
+      <button type="button" onclick="exportExcel()">📤 تصدير Excel</button>
+    </div>
+  </form>
+
+  <table>
+    <thead>
+      <tr>
+        <th>رقم</th>
+        <th>اسم المستخدم</th>
+        <th>كلمة المرور</th>
+        <th>الصلاحية</th>
+        <th>الحالة</th>
+        <th>أوامر</th>
+      </tr>
+    </thead>
+    <tbody id="usersBody"></tbody>
+  </table>
+
+</div>
+
+<script>
+const WEB_APP_URL = "https://script.google.com/macros/s/AKfycby9nGKq6a0YvInTtV5vfrtc1TjnUzHUbxnEBZ9clx_BIbA4Jkbao-49TyhtJyszzoxJ2g/exec";
+
+// تحميل وعرض المستخدمين
+async function loadUsers() {
+  const res = await fetch(WEB_APP_URL);
+  const users = await res.json();
+  renderUsers(users);
+}
+
+function renderUsers(users) {
+  const tbody = document.getElementById("usersBody");
+  tbody.innerHTML = "";
+  users.forEach((u,i)=>{
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td>${i+1}</td>
+      <td>${u.username}</td>
+      <td>${u.password}</td>
+      <td>${u.role}</td>
+      <td>${u.active ? "نشط" : "متوقف"}</td>
+      <td>
+        <button onclick='editUser(${i})'>تعديل</button>
+        <button onclick='toggleUser(${i})'>${u.active?"توقيف":"تنشيط"}</button>
+        <button onclick='deleteUser(${i})'>حذف</button>
+      </td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+// إضافة مستخدم
+document.getElementById("addUserForm").addEventListener("submit", async function(e){
+  e.preventDefault();
+  const user = {
+    username: document.getElementById("username").value,
+    password: document.getElementById("password").value,
+    role: document.getElementById("role").value
+  };
+  await fetch(WEB_APP_URL,{
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({action:"add", user})
+  });
+  document.getElementById("addUserForm").reset();
+  loadUsers();
+});
+
+// تعديل مستخدم
+async function editUser(index){
+  const username = prompt("اسم المستخدم الجديد:");
+  const password = prompt("كلمة المرور الجديدة:");
+  const role = prompt("الصلاحية admin/user:");
+  if(!username || !password || !role) return;
+  await fetch(WEB_APP_URL,{
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({action:"update", index, user:{username,password,role}})
+  });
+  loadUsers();
+}
+
+// حذف مستخدم
+async function deleteUser(index){
+  if(!confirm("هل تريد حذف هذا المستخدم؟")) return;
+  await fetch(WEB_APP_URL,{
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({action:"delete", index})
+  });
+  loadUsers();
+}
+
+// تغيير حالة المستخدم
+async function toggleUser(index){
+  await fetch(WEB_APP_URL,{
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({action:"toggle", index})
+  });
+  loadUsers();
+}
+
+// تصدير Excel
+function exportExcel(){
+  const table = document.querySelector("table").outerHTML;
+  const css = `<style>
+    table, th, td { border:2px solid black; border-collapse:collapse; }
+    th, td { padding:8px; text-align:center; }
+  </style>`;
+  const html = css + table;
+  const a = document.createElement("a");
+  a.href = 'data:application/vnd.ms-excel,' + encodeURIComponent(html);
+  a.download = 'Users_Report.xls';
+  a.click();
+}
+
+window.onload = loadUsers;
+</script>
+
+</body>
+</html>
